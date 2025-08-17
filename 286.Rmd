@@ -1,0 +1,302 @@
+---
+title: "286B"
+author: "Dushyant"
+date: "2025-04-25"
+output:
+  pdf_document:
+    latex_engine: xelatex
+  html_document: default
+---
+
+
+```{r setup, include=FALSE}
+
+library(ggplot2)
+library(dplyr)
+
+```
+
+## R Markdown
+
+This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
+
+When you click the **Knit** button a document will be generated that includes both content as well as the output of any embedded R code chunks within the document. You can embed an R code chunk like this:
+
+```{r}
+
+# Load the data
+data <- read.csv("FoodImports.csv", encoding = "latin1")
+
+# Clean and prepare total trend
+total_trend <- data %>%
+  filter(Country == "WORLD" & UOM == "Million $") %>%
+  group_by(YearNum) %>%
+  summarise(TotalFoodValue = sum(FoodValue, na.rm = TRUE))
+
+# Improved total trend plot
+ggplot(total_trend, aes(x = YearNum, y = TotalFoodValue)) +
+  geom_line(linewidth = 1.2, color = "#0073C2FF") +
+  geom_point(color = "#EFC000FF", size = 2.5) +
+  labs(
+    title = "Total Food Imports Over Time (San Francisco Case Study)",
+    subtitle = "All commodities from global sources",
+    x = "Year",
+    y = "Import Value (Million $)"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.title = element_text(face = "bold"),
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  )
+
+# Filter and prepare data for commodity trends
+commodity_trends <- data %>%
+  filter(Country == "WORLD", UOM == "Million $") %>%
+  group_by(YearNum, Commodity) %>%
+  summarise(FoodValue = sum(FoodValue, na.rm = TRUE))
+
+# Plot: Trend lines by commodity
+ggplot(commodity_trends, aes(x = YearNum, y = FoodValue, color = Commodity)) +
+  geom_line(linewidth = 1) +
+  labs(
+    title = "Food Import Trends by Commodity",
+    subtitle = "WORLD Total (Million $)",
+    x = "Year",
+    y = "Import Value",
+    color = "Commodity"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.title = element_text(face = "bold"),
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  )
+
+```
+
+## Including Plots
+
+You can also embed plots, for example:
+
+```{r, echo=FALSE}
+
+# Print scope section
+cat("📌 Scope:\n")
+cat("• This analysis focuses on the import of food-related commodities into the U.S.\n")
+cat("• Key metrics analyzed include:\n")
+cat("   - Import Value (in Million $)\n")
+cat("   - Import Volume (where available)\n")
+cat("   - Unit Price (calculated when both value and volume exist)\n")
+cat("• Analysis spans multiple food categories (commodities) across multiple years.\n\n")
+
+# Print key variables section
+cat("📌 Key Variables:\n")
+cat("• YearNum: The year of import\n")
+cat("• Commodity: The type/category of food (e.g., Fish, Plants, Dairy)\n")
+cat("• FoodValue: Dollar value of the imports\n")
+cat("• UOM: Unit of measure for volume or value\n")
+cat("• Country: Source country of import\n\n")
+
+# Initial EDA section
+cat("📌 Initial EDA Insights:\n")
+
+# Time span
+min_year <- min(data$YearNum, na.rm = TRUE)
+max_year <- max(data$YearNum, na.rm = TRUE)
+cat(paste("• Data ranges from", min_year, "to", max_year, "\n"))
+
+# Number of commodities
+num_commodities <- data %>%
+  filter(Country == "WORLD", UOM == "Million $") %>%
+  pull(Commodity) %>%
+  unique() %>%
+  length()
+cat(paste("• Number of unique food categories (commodities):", num_commodities, "\n"))
+
+```
+
+```{r}
+
+# Growth trend summary
+total_trend <- data %>%
+  filter(Country == "WORLD", UOM == "Million $") %>%
+  group_by(YearNum) %>%
+  summarise(TotalFoodValue = sum(FoodValue, na.rm = TRUE))
+
+growth_rate <- (tail(total_trend$TotalFoodValue, 1) - head(total_trend$TotalFoodValue, 1)) / head(total_trend$TotalFoodValue, 1) * 100
+cat(paste("• Overall import value increased by", round(growth_rate, 2), "% from", min_year, "to", max_year, "\n"))
+
+# Top commodities by average value
+top_commodities <- data %>%
+  filter(Country == "WORLD", UOM == "Million $") %>%
+  group_by(Commodity) %>%
+  summarise(AverageValue = mean(FoodValue, na.rm = TRUE)) %>%
+  arrange(desc(AverageValue)) %>%
+  head(5)
+
+cat("• Top 5 commodities by average annual import value:\n")
+print(top_commodities)
+
+# Optional: Check for major fluctuations
+cat("\n• Detected fluctuations in import value across certain years (see time series plots for details).\n")
+
+```
+
+
+```{r}
+
+# Prepare total import value per year
+total_trend <- data %>%
+  filter(Country == "WORLD", UOM == "Million $") %>%
+  group_by(YearNum) %>%
+  summarise(TotalFoodValue = sum(FoodValue, na.rm = TRUE))
+
+# Calculate year-over-year change (fluctuations)
+total_trend <- total_trend %>%
+  mutate(Change = TotalFoodValue - lag(TotalFoodValue),
+         PctChange = (Change / lag(TotalFoodValue)) * 100)
+
+# Plot with value line + YoY changes as bars
+ggplot(total_trend, aes(x = YearNum)) +
+  geom_line(aes(y = TotalFoodValue), color = "#0072B2", size = 1.2) +
+  geom_point(aes(y = TotalFoodValue), color = "#D55E00", size = 2.5) +
+  geom_bar(aes(y = Change), stat = "identity", fill = "#009E73", alpha = 0.4) +
+  labs(
+    title = "Fluctuations in Total Food Import Value (YoY Change Overlay)",
+    x = "Year",
+    y = "Import Value (Million $)",
+    caption = "Line = Total Import Value | Bars = Year-over-Year Change"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(
+    plot.title = element_text(face = "bold"),
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  )
+
+```
+
+
+```{r}
+
+# Filter world data in Million $ only
+world_data <- data %>%
+  filter(Country == "WORLD", UOM == "Million $")
+
+# Compute yearly totals by commodity
+commodity_trend <- world_data %>%
+  group_by(YearNum, Commodity) %>%
+  summarise(FoodValue = sum(FoodValue, na.rm = TRUE)) %>%
+  arrange(Commodity, YearNum)
+
+# Compute YoY change
+commodity_trend <- commodity_trend %>%
+  group_by(Commodity) %>%
+  mutate(Change = FoodValue - lag(FoodValue)) %>%
+  ungroup()
+
+# Focus on top years with biggest overall changes
+total_changes <- commodity_trend %>%
+  group_by(YearNum) %>%
+  summarise(TotalChange = sum(Change, na.rm = TRUE)) %>%
+  arrange(desc(abs(TotalChange))) %>%
+  slice(1:3)  # You can adjust number of top years
+
+# Get detailed breakdown for those key years
+key_years <- total_changes$YearNum
+
+fluctuation_drivers <- commodity_trend %>%
+  filter(YearNum %in% key_years) %>%
+  arrange(desc(abs(Change)))
+
+# View top contributors
+print(head(fluctuation_drivers, 10))
+
+# Optional plot: Top 10 changes in a key year
+selected_year <- key_years[1]  # pick the biggest fluctuation year
+
+ggplot(fluctuation_drivers %>% filter(YearNum == selected_year) %>% 
+         top_n(10, wt = abs(Change)),
+       aes(x = reorder(Commodity, Change), y = Change, fill = Change > 0)) +
+  geom_bar(stat = "identity") +
+  coord_flip() +
+  labs(title = paste("Top 10 Drivers of Import Value Change in", selected_year),
+       x = "Commodity",
+       y = "Year-over-Year Change (Million $)",
+       fill = "Increase?") +
+  scale_fill_manual(values = c("TRUE" = "#009E73", "FALSE" = "#D55E00")) +
+  theme_minimal(base_size = 14)
+
+
+# Total 'U.S. imports' value for each year
+us_imports <- data %>%
+  filter(Commodity == "U.S. imports", Country == "WORLD", UOM == "Million $") %>%
+  group_by(YearNum) %>%
+  summarise(US_Total = sum(FoodValue, na.rm = TRUE))
+
+# Sum of all other commodities for the same years
+other_totals <- data %>%
+  filter(Commodity != "U.S. imports", Country == "WORLD", UOM == "Million $") %>%
+  group_by(YearNum) %>%
+  summarise(Sum_Commodities = sum(FoodValue, na.rm = TRUE))
+
+# Compare side by side
+comparison <- left_join(us_imports, other_totals, by = "YearNum")
+comparison <- comparison %>%
+  mutate(Difference = US_Total - Sum_Commodities)
+
+print(comparison)
+
+```
+
+```{r}
+
+# Look at all rows where Commodity == "U.S. imports"
+us_import_details <- data %>%
+  filter(Commodity == "U.S. imports") %>%
+  select(YearNum, SubCategory, Category, UOM, FoodValue) %>%
+  distinct()
+
+print(head(us_import_details, 10))
+
+
+
+# See all unique categories or subcategories linked to "U.S. imports"
+unique(data$Category[data$Commodity == "U.S. imports"])
+unique(data$SubCategory[data$Commodity == "U.S. imports"])
+
+```
+```{r}
+
+library(dplyr)
+library(ggplot2)
+
+# Filter and summarize total import value by commodity
+top_10_commodities <- data %>%
+  filter(Country == "WORLD", UOM == "Million $") %>%
+  group_by(Commodity) %>%
+  summarise(TotalValue = sum(FoodValue, na.rm = TRUE)) %>%
+  arrange(desc(TotalValue)) %>%
+  slice(1:10) %>%
+  pull(Commodity)
+
+# Filter dataset to top 10 commodities only
+top_data <- data %>%
+  filter(Country == "WORLD", UOM == "Million $", Commodity %in% top_10_commodities) %>%
+  group_by(YearNum, Commodity) %>%
+  summarise(FoodValue = sum(FoodValue, na.rm = TRUE), .groups = "drop")
+
+# Plot clean trend lines with facets
+ggplot(top_data, aes(x = YearNum, y = FoodValue)) +
+  geom_line(color = "#0072B2", size = 1) +
+  facet_wrap(~ Commodity, scales = "free_y") +
+  labs(
+    title = "Top 10 Food Import Commodities Over Time",
+    x = "Year",
+    y = "Import Value (Million $)"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(strip.text = element_text(face = "bold"),
+        axis.text.x = element_text(angle = 45, hjust = 1))
+
+
+```
+

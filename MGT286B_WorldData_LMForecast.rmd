@@ -1,0 +1,628 @@
+---
+title: "Comprehensive Food Import Analysis (World Data)"
+author: "Sunny Khade, Ashwin Satra, Dushyant Vaishnaw, Fatima Husain"
+date: "2025-05-29"
+output:
+  pdf_document:
+    toc: true
+    toc_depth: 2
+  html_document:
+    toc: true
+    toc_depth: 2
+    number_sections: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+library(readxl)
+library(tidyverse)
+library(forecast)
+library(rpart)
+library(rpart.plot)
+```
+
+# Meats
+
+## 1. Trend: Value & Volume
+
+```{r Meats_trend, message=FALSE}
+val <- read_excel("FoodImports_WorldData.xlsx", sheet = "meatsValueWorld") %>%
+  select(where(is.numeric)) %>%
+  pivot_longer(cols = everything(), names_to = "Year", values_to = "ImportValue") %>%
+  mutate(Year = as.integer(str_replace(Year, "\\.0", "")))
+
+vol <- read_excel("FoodImports_WorldData.xlsx", sheet = "meatsVolumeWorld") %>%
+  select(where(is.numeric)) %>%
+  pivot_longer(cols = everything(), names_to = "Year", values_to = "ImportVolume") %>%
+  mutate(Year = as.integer(str_replace(Year, "\\.0", "")))
+
+Meats_df <- left_join(val, vol, by = "Year") %>%
+  drop_na()
+
+ggplot(Meats_df, aes(x = Year, y = ImportValue)) +
+  geom_line(color = "darkred", size = 1.2) +
+  labs(title = "Import Value Trend - Meats", y = "Million USD") +
+  theme_minimal()
+
+ggplot(Meats_df, aes(x = Year, y = ImportVolume)) +
+  geom_line(color = "steelblue", size = 1.2) +
+  labs(title = "Import Volume Trend - Meats", y = "Thousand Metric Tons") +
+  theme_minimal()
+```
+
+## 2. Value vs Volume Correlation
+
+```{r Meats_correlation}
+ggplot(Meats_df, aes(x = ImportVolume, y = ImportValue)) +
+  geom_point(color = "darkgreen") +
+  geom_smooth(method = "lm", se = FALSE) +
+  labs(title = "Value vs Volume - Meats")
+
+cor(Meats_df$ImportVolume, Meats_df$ImportValue, use = "complete.obs")
+```
+
+## 3. Forecast (Linear Regression Only)
+
+```{r Meats_forecast_lm}
+# Linear forecast for import value
+lm_val <- lm(ImportValue ~ Year, data = Meats_df)
+future_yrs <- data.frame(Year = seq(max(Meats_df$Year) + 1, max(Meats_df$Year) + 5))
+pred_val <- predict(lm_val, newdata = future_yrs)
+
+# Linear forecast for volume
+lm_vol <- lm(ImportVolume ~ Year, data = Meats_df)
+pred_vol <- predict(lm_vol, newdata = future_yrs)
+
+# Plot both
+ggplot() +
+  geom_line(data = Meats_df, aes(x = Year, y = ImportValue), color = "darkred") +
+  geom_line(data = future_yrs, aes(x = Year, y = pred_val), color = "green", linetype = "dashed") +
+  labs(title = "Forecasted Import Value - Meats", y = "Million USD")
+
+ggplot() +
+  geom_line(data = Meats_df, aes(x = Year, y = ImportVolume), color = "steelblue") +
+  geom_line(data = future_yrs, aes(x = Year, y = pred_vol), color = "orange", linetype = "dashed") +
+  labs(title = "Forecasted Import Volume - Meats", y = "Thousand Metric Tons")
+```
+
+## 4. Volatility Analysis
+
+```{r Meats_volatility}
+Meats_df <- Meats_df %>%
+  arrange(Year) %>%
+  mutate(Change = (ImportValue - lag(ImportValue)) / lag(ImportValue)) %>%
+  drop_na()
+
+ggplot(Meats_df, aes(x = Year, y = Change)) +
+  geom_line(color = "purple") +
+  geom_hline(yintercept = 0.1, linetype = "dotted") +
+  labs(title = "Volatility (YoY Change > 10%) - Meats")
+
+summary(lm(Change ~ ImportVolume + Year, data = Meats_df))
+```
+
+## 5. Prescriptive Insight
+
+```{r Meats_prescriptive, results='asis'}
+cat("**Years with >10% import change in Meats may require diversification, inventory buffering, or trade policy coordination.")
+
+
+# Fruits
+
+## 1. Trend: Value & Volume
+
+```{r Fruits_trend, message=FALSE}
+val <- read_excel("FoodImports_WorldData.xlsx", sheet = "fruitsValueWorld") %>%
+  select(where(is.numeric)) %>%
+  pivot_longer(cols = everything(), names_to = "Year", values_to = "ImportValue") %>%
+  mutate(Year = as.integer(str_replace(Year, "\\.0", "")))
+
+vol <- read_excel("FoodImports_WorldData.xlsx", sheet = "fruitsVolumeWorld") %>%
+  select(where(is.numeric)) %>%
+  pivot_longer(cols = everything(), names_to = "Year", values_to = "ImportVolume") %>%
+  mutate(Year = as.integer(str_replace(Year, "\\.0", "")))
+
+Fruits_df <- left_join(val, vol, by = "Year") %>%
+  drop_na()
+
+ggplot(Fruits_df, aes(x = Year, y = ImportValue)) +
+  geom_line(color = "darkred", size = 1.2) +
+  labs(title = "Import Value Trend - Fruits", y = "Million USD") +
+  theme_minimal()
+
+ggplot(Fruits_df, aes(x = Year, y = ImportVolume)) +
+  geom_line(color = "steelblue", size = 1.2) +
+  labs(title = "Import Volume Trend - Fruits", y = "Thousand Metric Tons") +
+  theme_minimal()
+```
+
+## 2. Value vs Volume Correlation
+
+```{r Fruits_correlation}
+ggplot(Fruits_df, aes(x = ImportVolume, y = ImportValue)) +
+  geom_point(color = "darkgreen") +
+  geom_smooth(method = "lm", se = FALSE) +
+  labs(title = "Value vs Volume - Fruits")
+
+cor(Fruits_df$ImportVolume, Fruits_df$ImportValue, use = "complete.obs")
+```
+
+## 3. Forecast (Linear Regression Only)
+
+```{r Fruits_forecast_lm}
+# Linear forecast for import value
+lm_val <- lm(ImportValue ~ Year, data = Fruits_df)
+future_yrs <- data.frame(Year = seq(max(Fruits_df$Year) + 1, max(Fruits_df$Year) + 5))
+pred_val <- predict(lm_val, newdata = future_yrs)
+
+# Linear forecast for volume
+lm_vol <- lm(ImportVolume ~ Year, data = Fruits_df)
+pred_vol <- predict(lm_vol, newdata = future_yrs)
+
+# Plot both
+ggplot() +
+  geom_line(data = Fruits_df, aes(x = Year, y = ImportValue), color = "darkred") +
+  geom_line(data = future_yrs, aes(x = Year, y = pred_val), color = "green", linetype = "dashed") +
+  labs(title = "Forecasted Import Value - Fruits", y = "Million USD")
+
+ggplot() +
+  geom_line(data = Fruits_df, aes(x = Year, y = ImportVolume), color = "steelblue") +
+  geom_line(data = future_yrs, aes(x = Year, y = pred_vol), color = "orange", linetype = "dashed") +
+  labs(title = "Forecasted Import Volume - Fruits", y = "Thousand Metric Tons")
+```
+
+## 4. Volatility Analysis
+
+```{r Fruits_volatility}
+Fruits_df <- Fruits_df %>%
+  arrange(Year) %>%
+  mutate(Change = (ImportValue - lag(ImportValue)) / lag(ImportValue)) %>%
+  drop_na()
+
+ggplot(Fruits_df, aes(x = Year, y = Change)) +
+  geom_line(color = "purple") +
+  geom_hline(yintercept = 0.1, linetype = "dotted") +
+  labs(title = "Volatility (YoY Change > 10%) - Fruits")
+
+summary(lm(Change ~ ImportVolume + Year, data = Fruits_df))
+```
+
+## 5. Prescriptive Insight
+
+```{r Fruits_prescriptive, results='asis'}
+cat("**Years with >10% import change in Fruits may require diversification, inventory buffering, or trade policy coordination.")
+```
+
+
+
+# Vegetables
+
+## 1. Trend: Value & Volume
+
+```{r Vegetables_trend, message=FALSE}
+val <- read_excel("FoodImports_WorldData.xlsx", sheet = "vegetablesValueWorld") %>%
+  select(where(is.numeric)) %>%
+  pivot_longer(cols = everything(), names_to = "Year", values_to = "ImportValue") %>%
+  mutate(Year = as.integer(str_replace(Year, "\\.0", "")))
+
+vol <- read_excel("FoodImports_WorldData.xlsx", sheet = "vegetablesVolumeWorld") %>%
+  select(where(is.numeric)) %>%
+  pivot_longer(cols = everything(), names_to = "Year", values_to = "ImportVolume") %>%
+  mutate(Year = as.integer(str_replace(Year, "\\.0", "")))
+
+Vegetables_df <- left_join(val, vol, by = "Year") %>%
+  drop_na()
+
+ggplot(Vegetables_df, aes(x = Year, y = ImportValue)) +
+  geom_line(color = "darkred", size = 1.2) +
+  labs(title = "Import Value Trend - Vegetables", y = "Million USD") +
+  theme_minimal()
+
+ggplot(Vegetables_df, aes(x = Year, y = ImportVolume)) +
+  geom_line(color = "steelblue", size = 1.2) +
+  labs(title = "Import Volume Trend - Vegetables", y = "Thousand Metric Tons") +
+  theme_minimal()
+```
+
+## 2. Value vs Volume Correlation
+
+```{r Vegetables_correlation}
+ggplot(Vegetables_df, aes(x = ImportVolume, y = ImportValue)) +
+  geom_point(color = "darkgreen") +
+  geom_smooth(method = "lm", se = FALSE) +
+  labs(title = "Value vs Volume - Vegetables")
+
+cor(Vegetables_df$ImportVolume, Vegetables_df$ImportValue, use = "complete.obs")
+```
+
+## 3. Forecast (Linear Regression Only)
+
+```{r Vegetables_forecast_lm}
+# Linear forecast for import value
+lm_val <- lm(ImportValue ~ Year, data = Vegetables_df)
+future_yrs <- data.frame(Year = seq(max(Vegetables_df$Year) + 1, max(Vegetables_df$Year) + 5))
+pred_val <- predict(lm_val, newdata = future_yrs)
+
+# Linear forecast for volume
+lm_vol <- lm(ImportVolume ~ Year, data = Vegetables_df)
+pred_vol <- predict(lm_vol, newdata = future_yrs)
+
+# Plot both
+ggplot() +
+  geom_line(data = Vegetables_df, aes(x = Year, y = ImportValue), color = "darkred") +
+  geom_line(data = future_yrs, aes(x = Year, y = pred_val), color = "green", linetype = "dashed") +
+  labs(title = "Forecasted Import Value - Vegetables", y = "Million USD")
+
+ggplot() +
+  geom_line(data = Vegetables_df, aes(x = Year, y = ImportVolume), color = "steelblue") +
+  geom_line(data = future_yrs, aes(x = Year, y = pred_vol), color = "orange", linetype = "dashed") +
+  labs(title = "Forecasted Import Volume - Vegetables", y = "Thousand Metric Tons")
+```
+
+## 4. Volatility Analysis
+
+```{r Vegetables_volatility}
+Vegetables_df <- Vegetables_df %>%
+  arrange(Year) %>%
+  mutate(Change = (ImportValue - lag(ImportValue)) / lag(ImportValue)) %>%
+  drop_na()
+
+ggplot(Vegetables_df, aes(x = Year, y = Change)) +
+  geom_line(color = "purple") +
+  geom_hline(yintercept = 0.1, linetype = "dotted") +
+  labs(title = "Volatility (YoY Change > 10%) - Vegetables")
+
+summary(lm(Change ~ ImportVolume + Year, data = Vegetables_df))
+```
+
+## 5. Prescriptive Insight
+
+```{r Vegetables_prescriptive}
+cat("Years with >10% import change in Vegetables may require diversification, inventory buffering, or trade policy coordination.")
+```
+
+
+# Grains
+
+## 1. Trend: Value & Volume
+
+```{r Grains_trend, message=FALSE}
+val <- read_excel("FoodImports_WorldData.xlsx", sheet = "World grainsValue") %>%
+  select(where(is.numeric)) %>%
+  pivot_longer(cols = everything(), names_to = "Year", values_to = "ImportValue") %>%
+  mutate(Year = as.integer(str_replace(Year, "\\.0", "")))
+
+vol <- read_excel("FoodImports_WorldData.xlsx", sheet = "worldgrainsVolume") %>%
+  select(where(is.numeric)) %>%
+  pivot_longer(cols = everything(), names_to = "Year", values_to = "ImportVolume") %>%
+  mutate(Year = as.integer(str_replace(Year, "\\.0", "")))
+
+Grains_df <- left_join(val, vol, by = "Year") %>%
+  drop_na()
+
+ggplot(Grains_df, aes(x = Year, y = ImportValue)) +
+  geom_line(color = "darkred", size = 1.2) +
+  labs(title = "Import Value Trend - Grains", y = "Million USD") +
+  theme_minimal()
+
+ggplot(Grains_df, aes(x = Year, y = ImportVolume)) +
+  geom_line(color = "steelblue", size = 1.2) +
+  labs(title = "Import Volume Trend - Grains", y = "Thousand Metric Tons") +
+  theme_minimal()
+```
+
+## 2. Value vs Volume Correlation
+
+```{r Grains_correlation}
+ggplot(Grains_df, aes(x = ImportVolume, y = ImportValue)) +
+  geom_point(color = "darkgreen") +
+  geom_smooth(method = "lm", se = FALSE) +
+  labs(title = "Value vs Volume - Grains")
+
+cor(Grains_df$ImportVolume, Grains_df$ImportValue, use = "complete.obs")
+```
+
+## 3. Forecast (Linear Regression Only)
+
+```{r Grains_forecast_lm}
+# Linear forecast for import value
+lm_val <- lm(ImportValue ~ Year, data = Grains_df)
+future_yrs <- data.frame(Year = seq(max(Grains_df$Year) + 1, max(Grains_df$Year) + 5))
+pred_val <- predict(lm_val, newdata = future_yrs)
+
+# Linear forecast for volume
+lm_vol <- lm(ImportVolume ~ Year, data = Grains_df)
+pred_vol <- predict(lm_vol, newdata = future_yrs)
+
+# Plot both
+ggplot() +
+  geom_line(data = Grains_df, aes(x = Year, y = ImportValue), color = "darkred") +
+  geom_line(data = future_yrs, aes(x = Year, y = pred_val), color = "green", linetype = "dashed") +
+  labs(title = "Forecasted Import Value - Grains", y = "Million USD")
+
+ggplot() +
+  geom_line(data = Grains_df, aes(x = Year, y = ImportVolume), color = "steelblue") +
+  geom_line(data = future_yrs, aes(x = Year, y = pred_vol), color = "orange", linetype = "dashed") +
+  labs(title = "Forecasted Import Volume - Grains", y = "Thousand Metric Tons")
+```
+
+## 4. Volatility Analysis
+
+```{r Grains_volatility}
+Grains_df <- Grains_df %>%
+  arrange(Year) %>%
+  mutate(Change = (ImportValue - lag(ImportValue)) / lag(ImportValue)) %>%
+  drop_na()
+
+ggplot(Grains_df, aes(x = Year, y = Change)) +
+  geom_line(color = "purple") +
+  geom_hline(yintercept = 0.1, linetype = "dotted") +
+  labs(title = "Volatility (YoY Change > 10%) - Grains")
+
+summary(lm(Change ~ ImportVolume + Year, data = Grains_df))
+```
+
+## 5. Prescriptive Insight
+
+```{r Grains_prescriptive}
+cat("Years with >10% import change in Grains may require diversification, inventory buffering, or trade policy coordination.")
+```
+
+
+# Dairy
+
+## 1. Trend: Value & Volume
+
+```{r Dairy_trend, message=FALSE}
+val <- read_excel("FoodImports_WorldData.xlsx", sheet = "WorlddairyValue") %>%
+  select(where(is.numeric)) %>%
+  pivot_longer(cols = everything(), names_to = "Year", values_to = "ImportValue") %>%
+  mutate(Year = as.integer(str_replace(Year, "\\.0", "")))
+
+vol <- read_excel("FoodImports_WorldData.xlsx", sheet = "WorlddairyVolume") %>%
+  select(where(is.numeric)) %>%
+  pivot_longer(cols = everything(), names_to = "Year", values_to = "ImportVolume") %>%
+  mutate(Year = as.integer(str_replace(Year, "\\.0", "")))
+
+Dairy_df <- left_join(val, vol, by = "Year") %>%
+  drop_na()
+
+ggplot(Dairy_df, aes(x = Year, y = ImportValue)) +
+  geom_line(color = "darkred", size = 1.2) +
+  labs(title = "Import Value Trend - Dairy", y = "Million USD") +
+  theme_minimal()
+
+ggplot(Dairy_df, aes(x = Year, y = ImportVolume)) +
+  geom_line(color = "steelblue", size = 1.2) +
+  labs(title = "Import Volume Trend - Dairy", y = "Thousand Metric Tons") +
+  theme_minimal()
+```
+
+## 2. Value vs Volume Correlation
+
+```{r Dairy_correlation}
+ggplot(Dairy_df, aes(x = ImportVolume, y = ImportValue)) +
+  geom_point(color = "darkgreen") +
+  geom_smooth(method = "lm", se = FALSE) +
+  labs(title = "Value vs Volume - Dairy")
+
+cor(Dairy_df$ImportVolume, Dairy_df$ImportValue, use = "complete.obs")
+```
+
+## 3. Forecast (Linear Regression Only)
+
+```{r Dairy_forecast_lm}
+# Linear forecast for import value
+lm_val <- lm(ImportValue ~ Year, data = Dairy_df)
+future_yrs <- data.frame(Year = seq(max(Dairy_df$Year) + 1, max(Dairy_df$Year) + 5))
+pred_val <- predict(lm_val, newdata = future_yrs)
+
+# Linear forecast for volume
+lm_vol <- lm(ImportVolume ~ Year, data = Dairy_df)
+pred_vol <- predict(lm_vol, newdata = future_yrs)
+
+# Plot both
+ggplot() +
+  geom_line(data = Dairy_df, aes(x = Year, y = ImportValue), color = "darkred") +
+  geom_line(data = future_yrs, aes(x = Year, y = pred_val), color = "green", linetype = "dashed") +
+  labs(title = "Forecasted Import Value - Dairy", y = "Million USD")
+
+ggplot() +
+  geom_line(data = Dairy_df, aes(x = Year, y = ImportVolume), color = "steelblue") +
+  geom_line(data = future_yrs, aes(x = Year, y = pred_vol), color = "orange", linetype = "dashed") +
+  labs(title = "Forecasted Import Volume - Dairy", y = "Thousand Metric Tons")
+```
+
+## 4. Volatility Analysis
+
+```{r Dairy_volatility}
+Dairy_df <- Dairy_df %>%
+  arrange(Year) %>%
+  mutate(Change = (ImportValue - lag(ImportValue)) / lag(ImportValue)) %>%
+  drop_na()
+
+ggplot(Dairy_df, aes(x = Year, y = Change)) +
+  geom_line(color = "purple") +
+  geom_hline(yintercept = 0.1, linetype = "dotted") +
+  labs(title = "Volatility (YoY Change > 10%) - Dairy")
+
+summary(lm(Change ~ ImportVolume + Year, data = Dairy_df))
+```
+
+## 5. Prescriptive Insight
+
+```{r Dairy_prescriptive}
+cat("Years with >10% import change in Dairy may require diversification, inventory buffering, or trade policy coordination.")
+```
+
+
+# Fish
+
+## 1. Trend: Value & Volume
+
+```{r Fish_trend, message=FALSE}
+val <- read_excel("FoodImports_WorldData.xlsx", sheet = "WorldfisheValue") %>%
+  select(where(is.numeric)) %>%
+  pivot_longer(cols = everything(), names_to = "Year", values_to = "ImportValue") %>%
+  mutate(Year = as.integer(str_replace(Year, "\\.0", "")))
+
+vol <- read_excel("FoodImports_WorldData.xlsx", sheet = "WorldfisheVolume") %>%
+  select(where(is.numeric)) %>%
+  pivot_longer(cols = everything(), names_to = "Year", values_to = "ImportVolume") %>%
+  mutate(Year = as.integer(str_replace(Year, "\\.0", "")))
+
+Fish_df <- left_join(val, vol, by = "Year") %>%
+  drop_na()
+
+ggplot(Fish_df, aes(x = Year, y = ImportValue)) +
+  geom_line(color = "darkred", size = 1.2) +
+  labs(title = "Import Value Trend - Fish", y = "Million USD") +
+  theme_minimal()
+
+ggplot(Fish_df, aes(x = Year, y = ImportVolume)) +
+  geom_line(color = "steelblue", size = 1.2) +
+  labs(title = "Import Volume Trend - Fish", y = "Thousand Metric Tons") +
+  theme_minimal()
+```
+
+## 2. Value vs Volume Correlation
+
+```{r Fish_correlation}
+ggplot(Fish_df, aes(x = ImportVolume, y = ImportValue)) +
+  geom_point(color = "darkgreen") +
+  geom_smooth(method = "lm", se = FALSE) +
+  labs(title = "Value vs Volume - Fish")
+
+cor(Fish_df$ImportVolume, Fish_df$ImportValue, use = "complete.obs")
+```
+
+## 3. Forecast (Linear Regression Only)
+
+```{r Fish_forecast_lm}
+# Linear forecast for import value
+lm_val <- lm(ImportValue ~ Year, data = Fish_df)
+future_yrs <- data.frame(Year = seq(max(Fish_df$Year) + 1, max(Fish_df$Year) + 5))
+pred_val <- predict(lm_val, newdata = future_yrs)
+
+# Linear forecast for volume
+lm_vol <- lm(ImportVolume ~ Year, data = Fish_df)
+pred_vol <- predict(lm_vol, newdata = future_yrs)
+
+# Plot both
+ggplot() +
+  geom_line(data = Fish_df, aes(x = Year, y = ImportValue), color = "darkred") +
+  geom_line(data = future_yrs, aes(x = Year, y = pred_val), color = "green", linetype = "dashed") +
+  labs(title = "Forecasted Import Value - Fish", y = "Million USD")
+
+ggplot() +
+  geom_line(data = Fish_df, aes(x = Year, y = ImportVolume), color = "steelblue") +
+  geom_line(data = future_yrs, aes(x = Year, y = pred_vol), color = "orange", linetype = "dashed") +
+  labs(title = "Forecasted Import Volume - Fish", y = "Thousand Metric Tons")
+```
+
+## 4. Volatility Analysis
+
+```{r Fish_volatility}
+Fish_df <- Fish_df %>%
+  arrange(Year) %>%
+  mutate(Change = (ImportValue - lag(ImportValue)) / lag(ImportValue)) %>%
+  drop_na()
+
+ggplot(Fish_df, aes(x = Year, y = Change)) +
+  geom_line(color = "purple") +
+  geom_hline(yintercept = 0.1, linetype = "dotted") +
+  labs(title = "Volatility (YoY Change > 10%) - Fish")
+
+summary(lm(Change ~ ImportVolume + Year, data = Fish_df))
+```
+
+## 5. Prescriptive Insight
+
+```{r Fish_prescriptive}
+cat("Years with >10% import change in Fish may require diversification, inventory buffering, or trade policy coordination.")
+```
+
+
+# Cross-Category Volatility Comparison
+
+```{r volatility_comparison}
+compute_volatility <- function(file, sheet_value, sheet_volume) {
+val <- read_excel(file, sheet = sheet_value) %>%
+ select(where(is.numeric)) %>%
+ pivot_longer(cols = everything(), names_to = "Year", values_to = "ImportValue") %>%
+ mutate(Year = as.integer(str_replace(Year, "\\\\.0", "")))
+
+vol <- read_excel(file, sheet = sheet_volume) %>%
+ select(where(is.numeric)) %>%
+ pivot_longer(cols = everything(), names_to = "Year", values_to = "ImportVolume") %>%
+ mutate(Year = as.integer(str_replace(Year, "\\\\.0", "")))
+
+df <- left_join(val, vol, by = "Year") %>%
+ arrange(Year) %>%
+ mutate(Change = (ImportValue - lag(ImportValue)) / lag(ImportValue)) %>%
+ drop_na()
+
+return(mean(abs(df$Change), na.rm = TRUE))
+}
+
+categories <- tibble::tibble(
+Category = c("Meats", "Fruits", "Vegetables", "Grains", "Dairy", "Fish"),
+ValueSheet = c("meatsValueWorld", "fruitsValueWorld", "vegetablesValueWorld", "World grainsValue", "WorlddairyValue", "WorldfisheValue"),
+VolumeSheet = c("meatsVolumeWorld", "fruitsVolumeWorld", "vegetablesVolumeWorld", "worldgrainsVolume", "WorlddairyVolume", "WorldfisheVolume")
+)
+
+categories <- categories %>%
+rowwise() %>%
+mutate(AvgVolatility = compute_volatility("FoodImports_WorldData.xlsx", ValueSheet, VolumeSheet)) %>%
+ungroup()
+
+ggplot(categories, aes(x = reorder(Category, -AvgVolatility), y = AvgVolatility)) +
+geom_col(fill = "tomato") +
+labs(title = "Average Volatility by Category", x = "Category", y = "Avg YoY Change (%)") +
+theme_minimal()
+
+```
+
+```{r}
+
+# Use a distinct dataframe name
+meat_df <- read_excel("FoodImports_WorldData.xlsx", sheet = "meatsValueWorld") %>%
+  select(where(is.numeric)) %>%
+  pivot_longer(cols = everything(), names_to = "Year", values_to = "ImportValue") %>%
+  mutate(
+    Year = as.integer(str_replace(Year, "\\.0", "")),
+    ImportValue = as.numeric(ImportValue)
+  ) %>%
+  drop_na() %>%
+  arrange(Year) %>%
+  mutate(Change = (ImportValue - lag(ImportValue)) / lag(ImportValue)) %>%
+  drop_na()
+
+# Descriptive statistics
+mean_change <- mean(meat_df$Change, na.rm = TRUE)
+sd_change <- sd(meat_df$Change, na.rm = TRUE)
+cv_change <- sd_change / mean_change
+
+# Output
+c(
+  Mean_Change = round(mean_change, 4),
+  SD_Change = round(sd_change, 4),
+  CV = round(cv_change, 4)
+)
+
+```
+
+```{r}
+
+ggplot(meat_df, aes(x = Year, y = Change)) +
+  geom_line(color = "purple") +
+  geom_point(aes(color = abs(Change) > 0.1)) +
+  geom_hline(yintercept = 0.1, linetype = "dotted") +
+  scale_color_manual(values = c("black", "red")) +
+  labs(
+    title = "Volatility (YoY % Change in Import Value)",
+    y = "Year-over-Year % Change"
+  ) +
+  theme_minimal()
+
+```
